@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chatbot</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .chat { border: 1px solid #ccc; padding: 10px; height: 300px; overflow-y: scroll; }
+    .message { margin: 5px 0; }
+    .user { color: blue; }
+    .bot { color: green; }
+    form { margin-top: 10px; }
+    input[type="text"] { width: 80%; padding: 5px; }
+    button { padding: 5px 10px; }
+  </style>
+</head>
+<body>
+  <h1>Chatbot</h1>
+  <div class="chat" id="chat"></div>
+  <form id="messageForm">
+    <input type="text" name="message" placeholder="Type your message..." required>
+    <button type="submit">Send</button>
+  </form>
+
+  <script>
+    async function loadMessages() {
+      const response = await fetch('/messages');
+      const messages = await response.json();
+      const chatDiv = document.getElementById('chat');
+      chatDiv.innerHTML = '';
+      messages.forEach(row => {
+        if (row.user_message) {
+          chatDiv.innerHTML += `<div class="message user"><strong>User:</strong> ${row.user_message}</div>`;
+        }
+        if (row.bot_response) {
+          chatDiv.innerHTML += `<div class="message bot"><strong>Bot:</strong> ${row.bot_response}</div>`;
+        }
+      });
+    }
+
+    document.getElementById('messageForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      await fetch('/send', {
+        method: 'POST',
+        body: formData
+      });
+      e.target.reset();
+      loadMessages();
+    });
+
+    loadMessages();
+  </script>
+</body>
+</html>
