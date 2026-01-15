@@ -1,25 +1,11 @@
 let mysql = require("mysql");
+let fs = require("fs");
 let dbConfig = {
   host: "localhost",
   user: "root",
   password: "",
   database: "webbserverprogrammering",
 };
-
-// Demonstration av hur man läser från databas och skriver till konsol
-let con = mysql.createConnection(dbConfig);
-con.connect(function (err) {
-  if (err) throw err; // felhantering
-  console.log("Uppkopplad till databas!");
-  // skicka query, https://www.w3schools.com/nodejs/nodejs_mysql_select.asp
-  con.query("SELECT * FROM chatbot", function (err, result, fields) {
-    if (err) throw err; // felhantering
-    console.log(result); // skriv ut innehållet i databasen till kommandotolken
-    // hantera enstaka objekt och attribut, t.ex.:
-    console.log(result[0]); // skriver ut första raden (objektet) i tabellen
-  });
-});
-
 
 const express = require("express");
 const app = express();
@@ -28,19 +14,39 @@ app.use(express.static(__dirname));
 app.listen(3000);
 console.log("Webbservern körs på port 3000.");
 
+function renderHTML(chatHTML) {
+  let html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+  return html.replace('{{chat}}', chatHTML);
+}
+
 app.get("/", function (req, res) {
-  res.sendFile(__dirname + '/index.html');
+  res.send(renderHTML(''));
 });
 
-app.get("/messages", function (req, res) {
+app.post("/send", function (req, res) {
+  const message = req.body.message;
   con = mysql.createConnection(dbConfig);
   con.connect(function (err) {
     if (err) throw err;
-    con.query("SELECT * FROM chatbot", function (err, result, fields) {
+    con.query("SELECT bot_response FROM chatbot WHERE user_message = ?", [message], function (err, result) {
       if (err) throw err;
-      res.json(result);
+      let chatHTML = '';
+      if (result.length > 0) {
+        const botResponse = result[0].bot_response;
+        chatHTML = `<div class="message user"><strong>User:</strong> ${message}</div><div class="message bot"><strong>Bot:</strong> ${botResponse}</div>`;
+        con.query("INSERT INTO chatbot (user_message, bot_response) VALUES (?, ?)", [message, botResponse], function (err) {
+          if (err) throw err;
+          res.send(renderHTML(chatHTML));
+          con.end();
+        });
+      } else {
+        chatHTML = `<div class="message user"><strong>User:</strong> ${message}</div>`;
+        con.query("INSERT INTO chatbot (user_message) VALUES (?)", [message], function (err) {
+          if (err) throw err;
+          res.send(renderHTML(chatHTML));
+          con.end();
+        });
+      }
     });
   });
 });
-
-
